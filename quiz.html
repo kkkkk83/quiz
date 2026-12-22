@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스피드 퀴즈 - 오늘의 상식 & SPEED 퀴즈</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css");
+
+        :root {
+            --green-dark: #245838;
+            --green-dark-hover: #1b442b;
+            --green-mid: #439a67;
+            --green-muted: #5b856c;
+            --green-border: #d5e5dc;
+            --green-pill-bg: #e2f1e8;
+            --bg-mint: #f1f7f3;
+            --bg-outer: #e5ece8;
+            --white: #ffffff;
+            --text-main: #182b20;
+            --text-sub: #5c7566;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-outer);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+            color: var(--text-main);
+        }
+
+        .app-shell {
+            width: 100%;
+            max-width: 430px;
+            min-height: 100vh;
+            background-color: var(--bg-mint);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        }
+
+        .app-header {
+            background-color: var(--green-dark);
+            color: var(--white);
+            padding: 14px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header-title { font-size: 14px; font-weight: 700; }
+        .header-pill {
+            background: rgba(255, 255, 255, 0.16);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .content {
+            flex: 1;
+            padding: 16px 16px 84px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .hidden { display: none !important; }
+
+        .card {
+            background: var(--white);
+            border: 1px solid var(--green-border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(36, 88, 56, 0.04);
+        }
+
+        #loadingView {
+            margin: auto 0;
+            text-align: center;
+            padding: 36px 20px;
+        }
+
+        .quiz-top-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13.5px;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+        .bonus-tag { color: var(--green-mid); font-size: 12.5px; }
+
+        .timer-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--green-muted);
+            margin-bottom: 6px;
+        }
+        .progress-track {
+            width: 100%;
+            height: 7px;
+            background-color: #dcebe2;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 100%;
+            background-color: var(--green-mid);
+            transition: width 0.1s linear, background-color 0.2s;
+        }
+
+        .question-card {
+            background: var(--white);
+            border: 1.5px solid var(--green-border);
+            border-radius: 18px;
+            padding: 24px 18px;
+            text-align: center;
+            margin-bottom: 14px;
+            box-shadow: 0 4px 12px rgba(36, 88, 56, 0.05);
+        }
+        .topic-pill {
+            display: inline-block;
+            background-color: var(--green-pill-bg);
+            color: var(--green-dark);
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+        .question-body {
+            font-size: 17px;
+            font-weight: 800;
+            line-height: 1.55;
+            color: var(--text-main);
+            margin-bottom: 10px;
+            word-break: keep-all;
+        }
+        .question-hint { font-size: 11.5px; color: var(--green-muted); font-weight: 600; }
+
+        .options-stack { display: flex; flex-direction: column; gap: 10px; }
+        .choice-btn {
+            width: 100%;
+            padding: 14px;
+            background-color: var(--white);
+            border: 1.5px solid var(--green-border);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-align: left;
+            font-size: 14.5px;
+            font-weight: 700;
+            font-family: inherit;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s, transform 0.05s;
+        }
+        .choice-btn:hover:not(:disabled) {
+            background-color: var(--green-pill-bg);
+            border-color: var(--green-mid);
+        }
+        .choice-btn:active:not(:disabled) { transform: scale(0.99); }
+        .choice-btn:disabled { cursor: default; }
+
+        .choice-num {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            background-color: var(--green-pill-bg);
+            color: var(--green-dark);
+            font-size: 12.5px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .choice-correct {
+            background-color: #10b981 !important;
+            border-color: #059669 !important;
+            color: var(--white) !important;
+        }
+        .choice-correct .choice-num { background-color: rgba(255, 255, 255, 0.25); color: var(--white); }
+
+        .choice-wrong {
+            background-color: #ef4444 !important;
+            border-color: #dc2626 !important;
+            color: var(--white) !important;
+        }
+        .choice-wrong .choice-num { background-color: rgba(255, 255, 255, 0.25); color: var(--white); }
+
+        .choice-dim { opacity: 0.55; }
+
+        .feedback-banner {
+            margin-top: 12px;
+            padding: 11px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+        }
+        .fb-ok { background: #e3f7ec; color: #166534; }
+        .fb-no { background: #fee2e2; color: #991b1b; }
+
+        .btn-green {
+            width: 100%;
+            height: 46px;
+            margin-top: 14px;
+            background-color: var(--green-dark);
+            color: var(--white);
+            border: none;
+            border-radius: 10px;
+            font-size: 14.5px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-green:hover { background-color: var(--green-dark-hover); }
+
+        .btn-outline {
+            width: 100%;
+            height: 44px;
+            margin-top: 8px;
+            background-color: var(--white);
+            color: var(--green-dark);
+            border: 1.5px solid var(--green-border);
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-outline:hover { background-color: var(--green-pill-bg); }
+
+        .result-card { text-align: center; padding: 28px 20px; margin: auto 0; }
+        .result-score { font-size: 40px; font-weight: 800; color: var(--green-dark); margin: 12px 0 6px; }
+        .result-detail { font-size: 13.5px; color: var(--text-sub); margin-bottom: 12px; }
+        .save-status { font-size: 13px; font-weight: 600; margin-bottom: 14px; min-height: 18px; }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            max-width: 430px;
+            height: 60px;
+            background-color: var(--white);
+            border-top: 1px solid var(--green-border);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 20;
+        }
+        .nav-item {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #9cb3a5;
+            text-decoration: none;
+        }
+        .nav-item.active { color: var(--green-dark); }
+        .nav-item svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.8; fill: none; }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header">
+            <span class="header-title">스피드 퀴즈</span>
+            <span id="headerBadge" class="header-pill">준비 중</span>
+        </header>
+
+        <main class="content">
+            <section id="loadingView" class="card">
+                <div id="loadingIcon" style="font-size: 32px; margin-bottom: 10px;">⏳</div>
+                <h3 id="loadingTitle" style="margin-bottom: 8px;">퀴즈를 준비하고 있습니다</h3>
+                <div id="loadingMsg" style="font-size: 13px; color: var(--text-sub); line-height: 1.5;">
+                    잠시만 기다려 주세요...
+                </div>
+            </section>
+
+            <section id="quizView" class="hidden">
+                <div class="quiz-top-meta">
+                    <span id="quizProgressLabel">Q. 1 / 5</span>
+                    <span id="quizBonusLabel" class="bonus-tag">스피드 보너스 x2.0</span>
+                </div>
+
+                <div class="timer-labels">
+                    <span>남은 시간</span>
+                    <span id="quizTimerLabel">15.0초</span>
+                </div>
+                <div class="progress-track">
+                    <div id="quizTimerBar" class="progress-fill"></div>
+                </div>
+
+                <div class="question-card">
+                    <span id="quizTopicBadge" class="topic-pill">일반 상식</span>
+                    <div id="quizQuestionText" class="question-body">문제를 불러오는 중...</div>
+                    <div class="question-hint">빠르고 정확하게 정답을 선택하세요!</div>
+                </div>
+
+                <div id="optionsList" class="options-stack"></div>
+
+                <div id="quizFeedback" class="feedback-banner hidden"></div>
+                <button type="button" id="nextQuizBtn" class="btn-green hidden" onclick="goNextQuestion()">다음 문제</button>
+            </section>
+
+            <section id="resultView" class="card result-card hidden">
+                <span class="topic-pill" style="margin-bottom: 0;">오늘의 퀴즈 완료</span>
+                <div id="resultScoreText" class="result-score">0 P</div>
+                <div id="resultMetaText" class="result-detail"></div>
+                <div id="resultSaveStatus" class="save-status"></div>
+                <button class="btn-green" onclick="location.href='ranking.html'">🏆 랭킹 확인하기</button>
+                <button class="btn-outline" onclick="location.href='index.html'">홈으로 돌아가기</button>
+            </section>
+        </main>
+
+        <nav class="bottom-nav">
+            <a href="index.html" class="nav-item">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+                <span>홈</span>
+            </a>
+            <a href="quiz.html" class="nav-item active">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 18h6"></path>
+                    <path d="M10 22h4"></path>
+                    <path d="M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z"></path>
+                </svg>
+                <span>퀴즈</span>
+            </a>
+            <a href="ranking.html" class="nav-item">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="7"></circle>
+                    <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+                </svg>
+                <span>랭킹</span>
+            </a>
+            <a href="profile.html" class="nav-item">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+                <span>내 정보</span>
+            </a>
+        </nav>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://oxxgswoonvvugiybdwkl.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im94eGdzd29vbnZ2dWdpeWJkd2tsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMxNTY3NDksImV4cCI6MjEwODczMjc0OX0._PyMmqnihWD_Tex2peMKTuotRvtz041EeJVZwg314vQ';
+        const SUBMIT_FUNCTION_SLUG = 'hyper-task'; // submit-quiz로 재배포 시 'submit-quiz'로 변경
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const TIME_LIMIT = 15;
+        const BASE_SCORE = 100;
+        const MAX_SPEED_BONUS = 100;
+
+        let currentUser = null;
+        let quizList = [];
+        let answerLogs = [];
+        let currentIndex = 0;
+        let earnedScore = 0;
+        let correctAnswers = 0;
+        let totalElapsed = 0;
+        let timerId = null;
+        let startTimestamp = 0;
+        let locked = false;
+
+        const loadingView = document.getElementById('loadingView');
+        const quizView = document.getElementById('quizView');
+        const resultView = document.getElementById('resultView');
+        const headerBadge = document.getElementById('headerBadge');
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function toSafeErrorMessage(err, fallback) {
+            const raw = String(err?.message || '');
+            const sensitivePattern = /gemini|api|quota|rate|key|model|edge function|supabase|jwt|token|sql|postgres|failed to fetch|networkerror/i;
+            if (!raw || sensitivePattern.test(raw)) return fallback;
+            return raw;
+        }
+
+        function setView(name) {
+            loadingView.classList.add('hidden');
+            quizView.classList.add('hidden');
+            resultView.classList.add('hidden');
+
+            if (name === 'loading') {
+                loadingView.classList.remove('hidden');
+                headerBadge.textContent = '준비 중';
+            } else if (name === 'quiz') {
+                quizView.classList.remove('hidden');
+                headerBadge.textContent = '진행 중';
+            } else if (name === 'result') {
+                resultView.classList.remove('hidden');
+                headerBadge.textContent = '완료';
+            }
+        }
+
+        async function hasPlayedToday(userId) {
+            const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+            const todayStr = nowKst.toISOString().slice(0, 10);
+            const startOfTodayUtc = new Date(`${todayStr}T00:00:00+09:00`).toISOString();
+
+            const { data, error } = await supabaseClient
+                .from('quiz_rankings')
+                .select('id')
+                .eq('user_id', userId)
+                .gte('created_at', startOfTodayUtc)
+                .limit(1);
+
+            if (error) return false;
+            return (data && data.length > 0);
+        }
+
+        async function startQuiz() {
+            stopTimer();
+            quizList = [];
+            answerLogs = [];
+            currentIndex = 0;
+            earnedScore = 0;
+            correctAnswers = 0;
+            totalElapsed = 0;
+
+            setView('loading');
+            document.getElementById('loadingIcon').textContent = '⏳';
+            document.getElementById('loadingTitle').textContent = '퀴즈를 준비하고 있습니다';
+            document.getElementById('loadingMsg').textContent = '문제를 불러오고 있습니다...';
+
+            try {
+                const topics = ['과학 / 우주', '일반 상식', '역사 / 문화', 'IT / 기술', '경제 / 사회'];
+                const res = await fetch(`${SUPABASE_URL}/functions/v1/generate-quiz`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+                    },
+                    body: JSON.stringify({ topics })
+                });
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.error) {
+                    throw new Error(data?.error || `HTTP ${res.status}`);
+                }
+                if (!Array.isArray(data.quizzes) || data.quizzes.length === 0) {
+                    throw new Error('문제 데이터가 올바르지 않습니다.');
+                }
+
+                quizList = data.quizzes.map((q, idx) => {
+                    const options = Array.isArray(q.options) ? q.options : [];
+                    let answerIdx = options.findIndex(opt => String(opt).trim() === String(q.answer).trim());
+                    if (answerIdx === -1) {
+                        answerIdx = typeof q.answer === 'number' ? q.answer : 0;
+                    }
+                    return {
+                        topic: q.topic || topics[idx] || '일반 상식',
+                        question: q.question,
+                        options,
+                        answer: answerIdx
+                    };
+                });
+
+                setView('quiz');
+                renderQuestion();
+            } catch (err) {
+                console.error('퀴즈 생성 오류(내부 로그):', err);
+                const safeMessage = toSafeErrorMessage(
+                    err,
+                    '일시적인 서버 문제로 문제를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+                );
+                document.getElementById('loadingIcon').textContent = '⚠️';
+                document.getElementById('loadingTitle').textContent = '문제를 불러오지 못했습니다';
+                document.getElementById('loadingMsg').innerHTML = `
+                    <span style="color:#dc2626;">${escapeHtml(safeMessage)}</span>
+                    <button class="btn-green" onclick="startQuiz()">다시 시도</button>
+                    <button class="btn-outline" onclick="location.href='index.html'">홈으로 돌아가기</button>
+                `;
+            }
+        }
+
+        function startTimer() {
+            stopTimer();
+            startTimestamp = Date.now();
+            updateTimerDisplay(TIME_LIMIT);
+
+            timerId = setInterval(() => {
+                const elapsed = (Date.now() - startTimestamp) / 1000;
+                const remaining = Math.max(0, TIME_LIMIT - elapsed);
+                updateTimerDisplay(remaining);
+                if (remaining <= 0) handleTimeOut();
+            }, 100);
+        }
+
+        function stopTimer() {
+            if (timerId) {
+                clearInterval(timerId);
+                timerId = null;
+            }
+        }
+
+        function updateTimerDisplay(remaining) {
+            document.getElementById('quizTimerLabel').textContent = `${remaining.toFixed(1)}초`;
+            const bar = document.getElementById('quizTimerBar');
+            bar.style.width = `${(remaining / TIME_LIMIT) * 100}%`;
+
+            const multiplier = (1 + (remaining / TIME_LIMIT)).toFixed(1);
+            document.getElementById('quizBonusLabel').textContent = `스피드 보너스 x${multiplier}`;
+
+            if (remaining <= 3) bar.style.backgroundColor = '#ef4444';
+            else if (remaining <= 6) bar.style.backgroundColor = '#f59e0b';
+            else bar.style.backgroundColor = '#439a67';
+        }
+
+        function renderQuestion() {
+            locked = false;
+            const item = quizList[currentIndex];
+
+            document.getElementById('quizProgressLabel').textContent = `Q. ${currentIndex + 1} / ${quizList.length}`;
+            document.getElementById('quizTopicBadge').textContent = item.topic;
+            document.getElementById('quizQuestionText').textContent = item.question;
+
+            document.getElementById('quizFeedback').classList.add('hidden');
+            document.getElementById('nextQuizBtn').classList.add('hidden');
+
+            const optionsEl = document.getElementById('optionsList');
+            optionsEl.innerHTML = '';
+
+            item.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'choice-btn';
+                btn.innerHTML = `<span class="choice-num">${idx + 1}</span><span>${escapeHtml(optText)}</span>`;
+                btn.onclick = () => submitChoice(idx);
+                optionsEl.appendChild(btn);
+            });
+
+            startTimer();
+        }
+
+        function submitChoice(selectedIdx) {
+            if (locked) return;
+            locked = true;
+            stopTimer();
+
+            const elapsed = Math.min(TIME_LIMIT, (Date.now() - startTimestamp) / 1000);
+            const remaining = Math.max(0, TIME_LIMIT - elapsed);
+            totalElapsed += elapsed;
+
+            const item = quizList[currentIndex];
+            const isCorrect = selectedIdx === item.answer;
+
+            answerLogs.push({
+                isCorrect,
+                elapsed: Number(elapsed.toFixed(2))
+            });
+
+            const buttons = document.querySelectorAll('.choice-btn');
+            buttons.forEach(btn => btn.disabled = true);
+
+            const fb = document.getElementById('quizFeedback');
+            fb.classList.remove('hidden');
+
+            if (isCorrect) {
+                buttons[selectedIdx]?.classList.add('choice-correct');
+                buttons.forEach((b, i) => { if (i !== selectedIdx) b.classList.add('choice-dim'); });
+
+                const bonus = Math.round((remaining / TIME_LIMIT) * MAX_SPEED_BONUS);
+                const gained = BASE_SCORE + bonus;
+                earnedScore += gained;
+                correctAnswers++;
+
+                fb.className = 'feedback-banner fb-ok';
+                fb.textContent = `정답! +${gained} P (기본 ${BASE_SCORE} + 스피드 보너스 ${bonus})`;
+            } else {
+                buttons[selectedIdx]?.classList.add('choice-wrong');
+                buttons[item.answer]?.classList.add('choice-correct');
+                buttons.forEach((b, i) => {
+                    if (i !== selectedIdx && i !== item.answer) b.classList.add('choice-dim');
+                });
+
+                fb.className = 'feedback-banner fb-no';
+                fb.textContent = `오답입니다! 정답은 ${item.answer + 1}번입니다.`;
+            }
+
+            const nextBtn = document.getElementById('nextQuizBtn');
+            nextBtn.textContent = currentIndex === quizList.length - 1 ? '결과 확인하기' : '다음 문제';
+            nextBtn.classList.remove('hidden');
+        }
+
+        function handleTimeOut() {
+            if (locked) return;
+            locked = true;
+            stopTimer();
+            totalElapsed += TIME_LIMIT;
+
+            answerLogs.push({
+                isCorrect: false,
+                elapsed: TIME_LIMIT
+            });
+
+            const item = quizList[currentIndex];
+            const buttons = document.querySelectorAll('.choice-btn');
+            buttons.forEach((btn, i) => {
+                btn.disabled = true;
+                if (i === item.answer) btn.classList.add('choice-correct');
+                else btn.classList.add('choice-dim');
+            });
+
+            const fb = document.getElementById('quizFeedback');
+            fb.classList.remove('hidden');
+            fb.className = 'feedback-banner fb-no';
+            fb.textContent = `시간 초과! 정답은 ${item.answer + 1}번입니다.`;
+
+            const nextBtn = document.getElementById('nextQuizBtn');
+            nextBtn.textContent = currentIndex === quizList.length - 1 ? '결과 확인하기' : '다음 문제';
+            nextBtn.classList.remove('hidden');
+        }
+
+        function goNextQuestion() {
+            currentIndex++;
+            if (currentIndex < quizList.length) {
+                renderQuestion();
+            } else {
+                finishQuizAndSave();
+            }
+        }
+
+        async function finishQuizAndSave() {
+            setView('result');
+
+            document.getElementById('resultScoreText').textContent = `${earnedScore.toLocaleString()} P`;
+            document.getElementById('resultMetaText').textContent =
+                `정답 ${correctAnswers}/${quizList.length}문항 · 총 소요 시간 ${totalElapsed.toFixed(1)}초`;
+
+            const saveStatus = document.getElementById('resultSaveStatus');
+            saveStatus.style.color = '#5c7566';
+            saveStatus.textContent = '서버에서 점수 검증 및 기록 중...';
+
+            try {
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                if (!session) throw new Error('로그인 정보를 확인할 수 없습니다.');
+
+                const res = await fetch(`${SUPABASE_URL}/functions/v1/${SUBMIT_FUNCTION_SLUG}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${session.access_token}`
+                    },
+                    body: JSON.stringify({ results: answerLogs })
+                });
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.error) {
+                    throw new Error(data.error || `HTTP ${res.status}`);
+                }
+
+                document.getElementById('resultScoreText').textContent = `${Number(data.score).toLocaleString()} P`;
+                saveStatus.style.color = '#166534';
+                saveStatus.textContent = '서버 검증을 거쳐 포인트가 안전하게 기록되었습니다.';
+            } catch (err) {
+                console.error('점수 저장 오류(내부 로그):', err);
+                const safeMsg = toSafeErrorMessage(err, '점수 기록 중 일시적인 오류가 발생했습니다.');
+                saveStatus.style.color = '#dc2626';
+                saveStatus.textContent = `기록 실패: ${safeMsg}`;
+            }
+        }
+
+        async function init() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session || !session.user) {
+                alert('로그인이 필요한 서비스입니다.');
+                location.href = 'login.html';
+                return;
+            }
+            currentUser = session.user;
+
+            if (await hasPlayedToday(currentUser.id)) {
+                setView('loading');
+                headerBadge.textContent = '참여 완료';
+                document.getElementById('loadingIcon').textContent = '✅';
+                document.getElementById('loadingTitle').textContent = '오늘의 퀴즈 완료!';
+                document.getElementById('loadingMsg').innerHTML = `
+                    오늘의 퀴즈 도전(1일 1회)을 이미 완료했습니다.<br>내일 새로운 문제로 다시 도전해 주세요!
+                    <button class="btn-green" onclick="location.href='ranking.html'">🏆 랭킹 확인하기</button>
+                    <button class="btn-outline" onclick="location.href='index.html'">홈으로 돌아가기</button>
+                `;
+                return;
+            }
+
+            startQuiz();
+        }
+
+        init();
+    </script>
+</body>
+</html>
